@@ -273,7 +273,8 @@ public class CouchbaseRepositoryImpl<E extends CouchbaseEntity> implements Couch
         for (int i = 0; i < functions.length; i++) {
             var function = functions[i];
             try {
-                cluster.eventingFunctions().upsertFunction(function, withRetry(upsertFunctionOptions()));
+                // A fresh Couchbase 8.0 cluster transiently reports being in mixed mode
+                retry(() -> cluster.eventingFunctions().upsertFunction(function, withRetry(upsertFunctionOptions())), "ERR_MIXED_MODE");
             } catch (CouchbaseException e) {
                 throw new CouchmoveException(format("Could not insert Eventing Function '%s' at position '%s')", description, i), e);
             }
@@ -388,7 +389,9 @@ public class CouchbaseRepositoryImpl<E extends CouchbaseEntity> implements Couch
                 .retryWhen(Retry.backoff(MAX_ATTEMPTS, Duration.ofMillis(500))
                         .filter(t -> Arrays.stream(errorContains).anyMatch(e -> t.getMessage().contains(e)))
                         .doBeforeRetry(retrySignal ->
-                                logger.debug("Error while executing request, retrying {}/{}", retrySignal.totalRetries(), MAX_ATTEMPTS)))
+                                logger.debug("Error while executing request, retrying {}/{}", retrySignal.totalRetries(), MAX_ATTEMPTS))
+                        // Surface the original error instead of RetryExhaustedException
+                        .onRetryExhaustedThrow((spec, retrySignal) -> retrySignal.failure()))
                 .block();
     }
 

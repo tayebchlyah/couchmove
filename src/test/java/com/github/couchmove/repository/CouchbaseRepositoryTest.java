@@ -1,7 +1,11 @@
 package com.github.couchmove.repository;
 
+import com.couchbase.client.core.error.CouchbaseException;
+import com.couchbase.client.java.*;
 import com.couchbase.client.java.manager.eventing.*;
 import com.couchbase.client.java.query.QueryScanConsistency;
+import com.github.couchmove.exception.CouchmoveException;
+import com.github.couchmove.pojo.ChangeLog;
 import com.github.couchmove.utils.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
@@ -11,12 +15,15 @@ import java.time.temporal.ChronoUnit;
 
 import static com.github.couchmove.utils.FileUtilsTest.SUCCESS_PATH;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
 class CouchbaseRepositoryTest {
 
     @Test
     void should_read_eventing_function() throws Exception {
-        String jsonContent = IOUtils.toString(FileUtils.getPathFromResource(SUCCESS_PATH + "V3__test.eventing").toUri(), Charset.defaultCharset());
+        String jsonContent = readEventingFunction();
 
         EventingFunction[] eventingFunctions = CouchbaseRepositoryImpl.getJsonMapper().readValue(jsonContent, EventingFunction[].class);
         assertThat(eventingFunctions)
@@ -65,5 +72,46 @@ class CouchbaseRepositoryTest {
                                 assertThat(bucketBinding.access()).isEqualTo(EventingFunctionBucketAccess.READ_ONLY);
                             });
                 });
+    }
+
+    @Test
+    void should_retry_eventing_import_on_fresh_cluster() throws Exception {
+        // Given a fresh cluster, transiently reporting mixed mode
+        Cluster cluster = mock(Cluster.class);
+        EventingFunctionManager eventingFunctions = mock(EventingFunctionManager.class);
+        when(cluster.eventingFunctions()).thenReturn(eventingFunctions);
+        doThrow(new CouchbaseException("ERR_MIXED_MODE")).doNothing()
+                .when(eventingFunctions).upsertFunction(any(), any());
+
+        // When we import an eventing function
+        eventingRepository(cluster).importEventingFunctions("test", readEventingFunction());
+
+        // Then it should be retried
+        verify(eventingFunctions, times(2)).upsertFunction(any(), any());
+    }
+
+    @Test
+    void should_not_retry_eventing_import_on_other_errors() throws Exception {
+        // Given a cluster rejecting the function
+        Cluster cluster = mock(Cluster.class);
+        EventingFunctionManager eventingFunctions = mock(EventingFunctionManager.class);
+        when(cluster.eventingFunctions()).thenReturn(eventingFunctions);
+        doThrow(new CouchbaseException("ERR_HANDLER_COMPILATION")).when(eventingFunctions).upsertFunction(any(), any());
+
+        String eventingFunction = readEventingFunction();
+
+        // When we import an eventing function, then it should fail right away
+        assertThrows(CouchmoveException.class, () -> eventingRepository(cluster).importEventingFunctions("test", eventingFunction));
+        verify(eventingFunctions, times(1)).upsertFunction(any(), any());
+    }
+
+    private static String readEventingFunction() throws Exception {
+        return IOUtils.toString(FileUtils.getPathFromResource(SUCCESS_PATH + "V3__test.eventing").toUri(), Charset.defaultCharset());
+    }
+
+    private static CouchbaseRepositoryImpl<ChangeLog> eventingRepository(Cluster cluster) {
+        Bucket bucket = mock(Bucket.class);
+        when(bucket.defaultCollection()).thenReturn(mock(Collection.class));
+        return new CouchbaseRepositoryImpl<>(cluster, bucket, ChangeLog.class);
     }
 }
