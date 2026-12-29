@@ -55,6 +55,10 @@ task integrationTest(type: Test) {
     classpath = sourceSets.test.runtimeClasspath
     include "**/*IT*", "**/*IntTest*"
 
+    if (project.hasProperty('couchbaseImage')) {
+        systemProperty 'couchbase.image', project.property('couchbaseImage')
+    }
+
     testLogging {
         events 'FAILED', 'SKIPPED'
     }

@@ -166,7 +166,12 @@ public class CouchbaseRepositoryIT extends BaseIT {
 
         // Ensure params is created as specified
         SearchIndex searchIndex = ((CouchbaseRepositoryImpl<?>) repository).getFtsIndex(TEST).get();
-        assertThat(searchIndex.params()).isEqualTo(ftsIndexMap.get("params"));
+        Map<String, Object> expectedParams = (Map<String, Object>) ftsIndexMap.get("params");
+        assertThat(searchIndex.params()).containsOnlyKeys(expectedParams.keySet());
+        assertThat(searchIndex.params().get("doc_config")).isEqualTo(expectedParams.get("doc_config"));
+        assertThat(searchIndex.params().get("mapping")).isEqualTo(expectedParams.get("mapping"));
+        // Couchbase 8.0 adds its own defaults to the store params
+        assertThat((Map<String, Object>) searchIndex.params().get("store")).containsAllEntriesOf((Map<String, Object>) expectedParams.get("store"));
 
         // Clean
         getCluster().searchIndexes().dropIndex(TEST);
