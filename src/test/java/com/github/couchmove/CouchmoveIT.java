@@ -82,10 +82,10 @@ public class CouchmoveIT extends BaseIT {
                     }
                 });
 
-        // Drop scopes
+        // Drop scopes, except system ones (_default, and _system since Couchbase 7.6)
         scopes.stream()
                 .map(ScopeSpec::name)
-                .filter(scope -> !DEFAULT.equals(scope))
+                .filter(scope -> !scope.startsWith("_"))
                 .forEach(collections::dropScope);
     }
 
@@ -270,9 +270,9 @@ public class CouchmoveIT extends BaseIT {
 
         Thread.sleep(2000);
 
-        // Index inserted in building state
-        checkIndexStatus("buyer_index", DEFAULT, DEFAULT, "building");
-        checkIndexStatus("merchant_index", DEFAULT, DEFAULT, "building");
+        // Index building, or already online
+        checkIndexStatus("buyer_index", DEFAULT, DEFAULT, "building", "online");
+        checkIndexStatus("merchant_index", DEFAULT, DEFAULT, "building", "online");
 
         // Wait for indexes to be built
         couchmove.waitForN1qlIndexes(Duration.ofSeconds(30));
@@ -293,9 +293,9 @@ public class CouchmoveIT extends BaseIT {
 
         Thread.sleep(2000);
 
-        // Index building
-        checkIndexStatus("collection1_index", TEST_SCOPE, COLLECTION_1, "building");
-        checkIndexStatus("collection2_index", TEST_SCOPE, COLLECTION_2, "building");
+        // Index building, or already online
+        checkIndexStatus("collection1_index", TEST_SCOPE, COLLECTION_1, "building", "online");
+        checkIndexStatus("collection2_index", TEST_SCOPE, COLLECTION_2, "building", "online");
 
         // Wait for indexes to be built
         couchmove.waitForN1qlIndexes(TEST_SCOPE, Duration.ofSeconds(30));
@@ -316,8 +316,8 @@ public class CouchmoveIT extends BaseIT {
 
         Thread.sleep(2000);
 
-        // Index building
-        checkIndexStatus("collection1_index", TEST_SCOPE, COLLECTION_1, "building");
+        // Index building, or already online
+        checkIndexStatus("collection1_index", TEST_SCOPE, COLLECTION_1, "building", "online");
         checkIndexStatus("collection2_index", TEST_SCOPE, COLLECTION_2, "deferred");
 
         // Wait for indexes to be built
@@ -356,7 +356,7 @@ public class CouchmoveIT extends BaseIT {
         checkIndexStatus("collection2_index", TEST_SCOPE, COLLECTION_2, "deferred");
     }
 
-    private void checkIndexStatus(String name, String scope, String collection, String status) {
+    private void checkIndexStatus(String name, String scope, String collection, String... statuses) {
         GetAllQueryIndexesOptions options = getAllQueryIndexesOptions();
         if (!scope.equals(DEFAULT) || !collection.equals(DEFAULT)) {
             options = options.scopeName(scope).collectionName(collection);
@@ -372,7 +372,7 @@ public class CouchmoveIT extends BaseIT {
                         assertThat(index.scopeName()).isPresent().get().isEqualTo(scope);
                         assertThat(index.collectionName()).isPresent().get().isEqualTo(collection);
                     }
-                    assertThat(index.state()).isEqualTo(status);
+                    assertThat(index.state()).isIn((Object[]) statuses);
                 });
     }
 
