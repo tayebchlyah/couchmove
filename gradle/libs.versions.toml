@@ -2,7 +2,7 @@
 io-freefair-lombok = "9.5.0"
 org-jreleaser = "1.24.0"
 
-couchbase = "3.11.3"
+couchbase = "3.13.2"
 slf4j = "2.0.17"
 semver4j = "3.1.0"
 intellij-annotations = "142.1"
