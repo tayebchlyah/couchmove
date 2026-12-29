@@ -91,6 +91,11 @@ dependencies {
 apply from: "gradle/publish.gradle"
 apply from: "gradle/jreleaser.gradle"
 
+// JLink needs the target JDKs and the distribution zip, Gradle doesn't order them implicitly.
+tasks.named('jreleaserAssemble') {
+    dependsOn 'setupJdks', 'assembleDist'
+}
+
 // JReleaser deploys from the local staging repo populated by `publish`.
 tasks.named('jreleaserDeploy') {
     dependsOn 'publish'

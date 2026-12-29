@@ -30,16 +30,19 @@ jobs:
       run: chmod +x gradlew
     - name: Build with Gradle
       run: ./gradlew -Pversion="$VERSION" build -x setupJdks
-    - name: Publish to Maven Central Portal
-      run: ./gradlew -Pversion="$VERSION" publish jreleaserDeploy
+    - name: Sign and stage Maven artifacts
+      run: ./gradlew -Pversion="$VERSION" publish
       env:
         ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
         ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
+    - name: Assemble standalone distributions
+      run: ./gradlew -Pversion="$VERSION" jreleaserAssemble
+    # Also deploys the staged artifacts to Maven Central: a separate jreleaserDeploy would deploy them twice
+    - name: Release
+      run: ./gradlew -Pversion="$VERSION" jreleaserFullRelease
+      env:
         JRELEASER_MAVENCENTRAL_USERNAME: ${{ secrets.OSSRH_USERNAME }}
         JRELEASER_MAVENCENTRAL_TOKEN: ${{ secrets.OSSRH_TOKEN }}
-    - name: Release
-      run: ./gradlew -Pversion="$VERSION" setupJdks jreleaserAssemble jreleaserFullRelease
-      env:
         JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         JRELEASER_DOCKER_GITHUB_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         JRELEASER_HOMEBREW_GITHUB_TOKEN: ${{ secrets.GIT_ACCESS_TOKEN }}
