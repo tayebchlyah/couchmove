@@ -6,6 +6,10 @@ on:
       version:
         description: 'Release version'
         required: true
+      homebrew_only:
+        description: 'Only update the Homebrew formula, for a version that is already released'
+        type: boolean
+        default: false
 
 permissions:
   actions: write
@@ -18,6 +22,7 @@ env:
 
 jobs:
   build:
+    if: ${{ !inputs.homebrew_only }}
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
@@ -42,10 +47,51 @@ jobs:
       run: ./gradlew -Pversion="$VERSION" jreleaserAssemble
     # Also deploys the staged artifacts to Maven Central: a separate jreleaserDeploy would deploy them twice
     - name: Release
-      run: ./gradlew -Pversion="$VERSION" jreleaserFullRelease
+      run: ./gradlew -Pversion="$VERSION" jreleaserFullRelease --exclude-packager=brew
       env:
         JRELEASER_MAVENCENTRAL_USERNAME: ${{ secrets.OSSRH_USERNAME }}
         JRELEASER_MAVENCENTRAL_TOKEN: ${{ secrets.OSSRH_TOKEN }}
         JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         JRELEASER_DOCKER_GITHUB_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+
+  # Uses the released files, so that it can run again without a new release
+  homebrew:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.homebrew_only) }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+    # JReleaser needs this step first: its first task empties the output directory
+    - name: Assemble standalone distributions
+      run: ./gradlew -Pversion="$VERSION" jreleaserAssemble
+    - name: Replace them with the released ones, to get the same checksums
+      run: gh release download "v$VERSION" --clobber --pattern "couchmove-$VERSION-*.zip" --dir build/jreleaser/assemble/standalone/jlink
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Update the Homebrew formula
+      run: ./gradlew -Pversion="$VERSION" jreleaserPublish --distribution=standalone --packager=brew
+      env:
+        JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         JRELEASER_HOMEBREW_GITHUB_TOKEN: ${{ secrets.GIT_ACCESS_TOKEN }}
+        # Required by the configuration, but not used here
+        JRELEASER_DOCKER_GITHUB_PASSWORD: unused
+        JRELEASER_MAVENCENTRAL_USERNAME: unused
+        JRELEASER_MAVENCENTRAL_TOKEN: unused
+    # JReleaser only logs a warning if it cannot update the formula
+    - name: Check the Homebrew formula
+      run: |
+        gh api "repos/$GITHUB_REPOSITORY_OWNER/homebrew-couchmove/contents/Formula/couchmove.rb" -H 'Accept: application/vnd.github.raw' > formula.rb
+        grep -F "version \"$VERSION\"" formula.rb
+        gh release download "v$VERSION" --pattern checksums_sha256.txt
+        for platform in osx osx-aarch_64 linux-x86_64 linux-aarch_64; do
+          grep -F "$(grep "couchmove-$VERSION-$platform.zip" checksums_sha256.txt | cut -d' ' -f1)" formula.rb
+        done
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
