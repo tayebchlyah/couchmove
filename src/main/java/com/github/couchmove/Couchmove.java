@@ -12,6 +12,7 @@ import lombok.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -127,33 +128,53 @@ public class Couchmove {
      */
     public void migrate() throws CouchmoveException {
         logger.info("Begin '{}' update", collectionOrBucketName);
+        CouchmoveException failure = null;
         try {
-            // Acquire bucket lock
-            if (!lockService.acquireLock()) {
-                logger.error("Couchmove did not acquire '{}' change log lock. Exiting...", collectionOrBucketName);
-                throw new CouchmoveException("Unable to acquire lock");
-            }
-
-            // Fetching ChangeLogs from migration directory
-            List<ChangeLog> changeLogs = fileService.fetch();
-            if (changeLogs.isEmpty()) {
-                logger.info("Couchmove did not find any change logs");
-                return;
-            }
-
-            // Fetching corresponding ChangeLogs from bucket
-            changeLogs = dbService.fetchAndCompare(changeLogs);
-
-            // Executing migration
-            executeMigration(changeLogs);
+            doMigrate();
         } catch (Exception e) {
             logger.error("Couchmove Update failed");
-            throw new CouchmoveException("Unable to migrate", e);
+            failure = new CouchmoveException("Unable to migrate", e);
+            throw failure;
         } finally {
-            // Release lock
-            lockService.releaseLock();
+            // Even if acquiring the lock failed : it may be held anyway, on a timeout for example
+            releaseLock(failure);
         }
         logger.info("Couchmove Update Successful");
+    }
+
+    /**
+     * Release the lock, without hiding the migration failure if any
+     */
+    private void releaseLock(CouchmoveException failure) {
+        try {
+            lockService.releaseLock();
+        } catch (RuntimeException e) {
+            if (failure == null) {
+                throw e;
+            }
+            failure.addSuppressed(e);
+        }
+    }
+
+    private void doMigrate() throws IOException {
+        // Acquire bucket lock
+        if (!lockService.acquireLock()) {
+            logger.error("Couchmove did not acquire '{}' change log lock. Exiting...", collectionOrBucketName);
+            throw new CouchmoveException("Unable to acquire lock");
+        }
+
+        // Fetching ChangeLogs from migration directory
+        List<ChangeLog> changeLogs = fileService.fetch();
+        if (changeLogs.isEmpty()) {
+            logger.info("Couchmove did not find any change logs");
+            return;
+        }
+
+        // Fetching corresponding ChangeLogs from bucket
+        changeLogs = dbService.fetchAndCompare(changeLogs);
+
+        // Executing migration
+        executeMigration(changeLogs);
     }
 
     /**

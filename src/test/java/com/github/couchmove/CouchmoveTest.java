@@ -50,6 +50,45 @@ public class CouchmoveTest {
     }
 
     @Test
+    public void should_report_lock_not_acquired_rather_than_release_failure() {
+        when(lockServiceMock.acquireLock()).thenReturn(false);
+        CouchmoveException releaseFailure = new CouchmoveException("Unable to release lock acquired by an other process");
+        doThrow(releaseFailure).when(lockServiceMock).releaseLock();
+
+        CouchmoveException exception = assertThrows(CouchmoveException.class, couchmove::migrate);
+
+        assertThat(exception).hasRootCauseMessage("Unable to acquire lock").hasSuppressedException(releaseFailure);
+    }
+
+    @Test
+    public void should_report_original_error_rather_than_release_failure() {
+        RuntimeException timeout = new RuntimeException("timeout");
+        when(lockServiceMock.acquireLock()).thenThrow(timeout);
+        doThrow(new CouchmoveException("release")).when(lockServiceMock).releaseLock();
+
+        assertThat(assertThrows(CouchmoveException.class, couchmove::migrate)).hasCause(timeout);
+    }
+
+    @Test
+    public void should_release_lock_on_java_error() throws IOException {
+        when(lockServiceMock.acquireLock()).thenReturn(true);
+        when(fileServiceMock.fetch()).thenThrow(new NoClassDefFoundError());
+
+        assertThrows(NoClassDefFoundError.class, couchmove::migrate);
+        verify(lockServiceMock).releaseLock();
+    }
+
+    @Test
+    public void should_fail_if_lock_lost_during_migration() throws IOException {
+        when(lockServiceMock.acquireLock()).thenReturn(true);
+        when(fileServiceMock.fetch()).thenReturn(emptyList());
+        CouchmoveException releaseFailure = new CouchmoveException("release");
+        doThrow(releaseFailure).when(lockServiceMock).releaseLock();
+
+        assertThat(assertThrows(CouchmoveException.class, couchmove::migrate)).isSameAs(releaseFailure);
+    }
+
+    @Test
     public void should_release_lock_after_migration() throws IOException {
         when(lockServiceMock.acquireLock()).thenReturn(true);
         when(fileServiceMock.fetch()).thenReturn(newArrayList(getRandomChangeLog()));
