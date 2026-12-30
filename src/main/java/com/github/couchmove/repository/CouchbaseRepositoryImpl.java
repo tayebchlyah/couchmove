@@ -237,11 +237,26 @@ public class CouchbaseRepositoryImpl<E extends CouchbaseEntity> implements Couch
         jsonContent = injectParameters(jsonContent);
         logger.trace("Import FTS index : \n'{}'", jsonContent);
         try {
-            CustomSearchIndex searchIndex = getJsonMapper().readValue(jsonContent, CustomSearchIndex.class);
+            CustomSearchIndex searchIndex = withExistingUuid(getJsonMapper().readValue(jsonContent, CustomSearchIndex.class));
             retry(() -> cluster.searchIndexes().upsertIndex(searchIndex, withRetry(upsertSearchIndexOptions())), "doesn't belong to scope");
         } catch (CouchbaseException | JsonProcessingException e) {
             throw new CouchmoveException("Could not store FTS index '" + name + "'", e);
         }
+    }
+
+    /**
+     * Couchbase only updates an existing index if its UUID is provided
+     */
+    private CustomSearchIndex withExistingUuid(CustomSearchIndex index) {
+        if (index.uuid() != null) {
+            return index;
+        }
+        return getFtsIndex(index.name())
+                // Index names are global to the cluster : don't overwrite the index of another bucket
+                .filter(existing -> Objects.equals(existing.sourceName(), index.sourceName()))
+                .map(existing -> new CustomSearchIndex(existing.uuid(), index.name(), index.type(), index.params(), index.sourceUuid(),
+                        index.sourceName(), index.sourceParams(), index.sourceType(), index.planParams()))
+                .orElse(index);
     }
 
     public Optional<SearchIndex> getFtsIndex(String name) {
