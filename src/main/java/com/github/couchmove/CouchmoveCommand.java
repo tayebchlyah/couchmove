@@ -12,7 +12,7 @@ import java.util.*;
 
 import static org.slf4j.Logger.ROOT_LOGGER_NAME;
 
-@Command(name = "couchmove", mixinStandardHelpOptions = true, version = "Couchmove 1.0")
+@Command(name = "couchmove", versionProvider = CouchmoveCommand.VersionProvider.class)
 public class CouchmoveCommand implements Runnable {
 
     @Option(names = {"-U", "--URL"}, required = true, description = "The URL of the Couchbase cluster")
@@ -41,10 +41,27 @@ public class CouchmoveCommand implements Runnable {
     @Option(names = {"-V", "--variable"}, split = ",", description = "Custom variables in key=value format (e.g. -V key1=value1,key2=value2)")
     private final Map<String, String> customVariables = new HashMap<>();
 
+    // Not using mixinStandardHelpOptions, as its -V option conflicts with --variable
+    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Show this help message and exit")
+    private boolean help;
+
+    @Option(names = "--version", versionHelp = true, description = "Print version information and exit")
+    private boolean version;
+
     @Option(names = { "-v", "--verbose" }, description = {
             "Specify multiple -v options to increase verbosity. Maximum 2",
             "For example, `-v -v` or `-vv`" })
     private final boolean[] verbosity = new boolean[0];
+
+    static class VersionProvider implements CommandLine.IVersionProvider {
+
+        @Override
+        public String[] getVersion() {
+            // Only available when running from the jar
+            String version = CouchmoveCommand.class.getPackage().getImplementationVersion();
+            return new String[]{"Couchmove " + (version == null ? "(development)" : version)};
+        }
+    }
 
     public static void main(String[] args) {
         int exitCode = new CommandLine(new CouchmoveCommand()).execute(args);
