@@ -8,7 +8,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Random;
 import java.util.UUID;
 
-import static org.junit.Assert.assertTrue;
 
 /**
  * @author ctayeb

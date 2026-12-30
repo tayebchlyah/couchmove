@@ -26,7 +26,7 @@ import com.github.couchmove.exception.CouchmoveException;
 import com.github.couchmove.pojo.CouchbaseEntity;
 import com.github.couchmove.pojo.mixin.EventingFunctionMixin;
 import lombok.*;
-import org.apache.commons.lang.text.StrSubstitutor;
+import org.apache.commons.lang3.text.StrSubstitutor;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import reactor.core.publisher.Mono;
@@ -311,7 +311,8 @@ public class CouchbaseRepositoryImpl<E extends CouchbaseEntity> implements Couch
     }
 
     String injectParameters(String statement) {
-        return StrSubstitutor.replace(statement, variables);
+        // Without the delimiter, default values like ${name:-value} are not replaced
+        return new StrSubstitutor(variables).setValueDelimiter("").replace(statement);
     }
 
     @Override

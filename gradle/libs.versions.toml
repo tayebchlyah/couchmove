@@ -1,25 +1,24 @@
 [versions]
-io-freefair-lombok = "9.5.0"
-org-jreleaser = "1.24.0"
+io-freefair-lombok = "9.8.3"
+org-jreleaser = "1.27.0"
 
 couchbase = "3.13.2"
-slf4j = "2.0.17"
+slf4j = "2.0.20"
 semver4j = "3.1.0"
 intellij-annotations = "142.1"
-commons-codec = "1.18.0"
+commons-codec = "1.23.0"
 commons_io = "2.22.0"
-commons_lang = "2.6"
-guava = "33.6.0-jre"
+commons_lang = "3.22.0"
+guava = "33.8.0-jre"
 picocli = "4.7.7"
 
 #<editor-fold desc="test">
-junit = "5.14.4"
-junit-platform = "1.14.4"
-testcontainers = "1.21.4"
-mockito = "5.23.0"
+junit = "6.1.3"
+testcontainers = "2.0.5"
+mockito = "5.25.0"
 assertj = "3.27.7"
-# logback ships at runtime (implementation dep) -> keep Java 8 line (1.4/1.5 require Java 11)
-logback = "1.3.15"
+# logback ships at runtime (implementation dep) -> keep Java 8 line (1.4 and later require Java 11)
+logback = "1.3.16"
 #</editor-fold>
 
 [libraries]
@@ -30,7 +29,7 @@ intellij-annotations-java8 = { group = "com.github.adedayo.intellij.sdk", name =
 commons-codec = { group = "commons-codec", name = "commons-codec", version.ref = "commons-codec" }
 commons-io = { group = "commons-io", name = "commons-io", version.ref = "commons_io" }
 guava-jre = { group = "com.google.guava", name = "guava", version.ref = "guava" }
-commons-lang = { group = 'commons-lang', name = 'commons-lang', version.ref = 'commons_lang' }
+commons-lang = { group = 'org.apache.commons', name = 'commons-lang3', version.ref = 'commons_lang' }
 picocli = { group = 'info.picocli', name = 'picocli', version.ref = 'picocli' }
 picocli-codegen = { group = 'info.picocli', name = 'picocli-codegen', version.ref = 'picocli' }
 
@@ -38,8 +37,8 @@ picocli-codegen = { group = 'info.picocli', name = 'picocli-codegen', version.re
 junit-jupiter-api = { group = 'org.junit.jupiter', name = 'junit-jupiter-api', version.ref = 'junit' }
 junit-jupiter-engine = { group = 'org.junit.jupiter', name = 'junit-jupiter-engine', version.ref = 'junit' }
 junit-jupiter-params = { group = 'org.junit.jupiter', name = 'junit-jupiter-params', version.ref = 'junit' }
-junit-platform-launcher = { group = 'org.junit.platform', name = 'junit-platform-launcher', version.ref = 'junit-platform' }
-testcontainers-couchbase = { group = 'org.testcontainers', name = 'couchbase', version.ref = 'testcontainers' }
+junit-platform-launcher = { group = 'org.junit.platform', name = 'junit-platform-launcher', version.ref = 'junit' }
+testcontainers-couchbase = { group = 'org.testcontainers', name = 'testcontainers-couchbase', version.ref = 'testcontainers' }
 mockito-core = { group = 'org.mockito', name = 'mockito-core', version.ref = 'mockito' }
 mockito-junit-jupiter = { group = 'org.mockito', name = 'mockito-junit-jupiter', version.ref = 'mockito' }
 assertj-core = { group = 'org.assertj', name = 'assertj-core', version.ref = 'assertj' }
