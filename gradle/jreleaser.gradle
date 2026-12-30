@@ -90,7 +90,9 @@ jreleaser {
                         'java.logging',
                         'jdk.unsupported',
                         'java.naming',
-                        'java.xml'
+                        'java.xml',
+                        // To get the name of the user running the migrations
+                        'jdk.security.auth'
                 ]
             }
         }
