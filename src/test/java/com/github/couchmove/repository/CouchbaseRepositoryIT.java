@@ -179,6 +179,25 @@ public class CouchbaseRepositoryIT extends BaseIT {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("repositoryParams")
+    public void should_update_fts_index(String description, CouchbaseRepository<ChangeLog> repository) throws IOException {
+        // Given an imported fts index
+        String ftsIndex = IOUtils.toString(FileUtils.getPathFromResource(DB_MIGRATION + "test.fts").toUri(), Charset.defaultCharset());
+        repository.importFtsIndex(TEST, ftsIndex);
+
+        // When we import a new definition with the same name
+        repository.importFtsIndex(TEST, ftsIndex.replace("\"testType\"", "\"otherType\""));
+
+        // Then the index should be updated
+        SearchIndex searchIndex = ((CouchbaseRepositoryImpl<?>) repository).getFtsIndex(TEST).get();
+        Map<String, Object> mapping = (Map<String, Object>) searchIndex.params().get("mapping");
+        assertThat((Map<String, Object>) mapping.get("types")).containsOnlyKeys("otherType");
+
+        // Clean
+        getCluster().searchIndexes().dropIndex(TEST);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("repositoryParams")
     public void should_check_fts_index_not_exists(String description, CouchbaseRepository<ChangeLog> repository) {
         assertThat(repository.isFtsIndexExists("toto")).isFalse();
     }

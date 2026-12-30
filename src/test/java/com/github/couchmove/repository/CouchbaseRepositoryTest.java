@@ -3,12 +3,15 @@ package com.github.couchmove.repository;
 import com.couchbase.client.core.error.CouchbaseException;
 import com.couchbase.client.java.*;
 import com.couchbase.client.java.manager.eventing.*;
+import com.couchbase.client.java.manager.search.SearchIndex;
+import com.couchbase.client.java.manager.search.SearchIndexManager;
 import com.couchbase.client.java.query.QueryScanConsistency;
 import com.github.couchmove.exception.CouchmoveException;
 import com.github.couchmove.pojo.ChangeLog;
 import com.github.couchmove.utils.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.nio.charset.Charset;
 import java.time.temporal.ChronoUnit;
@@ -84,7 +87,7 @@ class CouchbaseRepositoryTest {
                 .when(eventingFunctions).upsertFunction(any(), any());
 
         // When we import an eventing function
-        eventingRepository(cluster).importEventingFunctions("test", readEventingFunction());
+        repository(cluster).importEventingFunctions("test", readEventingFunction());
 
         // Then it should be retried
         verify(eventingFunctions, times(2)).upsertFunction(any(), any());
@@ -101,17 +104,45 @@ class CouchbaseRepositoryTest {
         String eventingFunction = readEventingFunction();
 
         // When we import an eventing function, then it should fail right away
-        assertThrows(CouchmoveException.class, () -> eventingRepository(cluster).importEventingFunctions("test", eventingFunction));
+        assertThrows(CouchmoveException.class, () -> repository(cluster).importEventingFunctions("test", eventingFunction));
         verify(eventingFunctions, times(1)).upsertFunction(any(), any());
+    }
+
+    @Test
+    void should_update_existing_fts_index() throws Exception {
+        assertThat(importFtsIndexOver("bucket").uuid()).isEqualTo("existing-uuid");
+    }
+
+    @Test
+    void should_not_overwrite_fts_index_of_another_bucket() throws Exception {
+        assertThat(importFtsIndexOver("other").uuid()).isNull();
+    }
+
+    private static SearchIndex importFtsIndexOver(String existingSourceName) throws Exception {
+        // Given an index with the same name already on the cluster
+        Cluster cluster = mock(Cluster.class);
+        SearchIndexManager searchIndexes = mock(SearchIndexManager.class);
+        when(cluster.searchIndexes()).thenReturn(searchIndexes);
+        when(searchIndexes.getIndex("test")).thenReturn(new SearchIndex("existing-uuid", "test", "fulltext-index", null, null, existingSourceName, null, "couchbase", null));
+
+        // When we import a definition without uuid
+        String ftsIndex = IOUtils.toString(FileUtils.getPathFromResource("db/migration/test.fts").toUri(), Charset.defaultCharset());
+        repository(cluster).importFtsIndex("test", ftsIndex);
+
+        ArgumentCaptor<SearchIndex> captor = ArgumentCaptor.forClass(SearchIndex.class);
+        verify(searchIndexes).upsertIndex(captor.capture(), any());
+        return captor.getValue();
     }
 
     private static String readEventingFunction() throws Exception {
         return IOUtils.toString(FileUtils.getPathFromResource(SUCCESS_PATH + "V3__test.eventing").toUri(), Charset.defaultCharset());
     }
 
-    private static CouchbaseRepositoryImpl<ChangeLog> eventingRepository(Cluster cluster) {
+    private static CouchbaseRepositoryImpl<ChangeLog> repository(Cluster cluster) {
         Bucket bucket = mock(Bucket.class);
-        when(bucket.defaultCollection()).thenReturn(mock(Collection.class));
+        Collection collection = mock(Collection.class);
+        when(collection.bucketName()).thenReturn("bucket");
+        when(bucket.defaultCollection()).thenReturn(collection);
         return new CouchbaseRepositoryImpl<>(cluster, bucket, ChangeLog.class);
     }
 }
