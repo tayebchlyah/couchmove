@@ -138,6 +138,12 @@ class CouchbaseRepositoryTest {
         return IOUtils.toString(FileUtils.getPathFromResource(SUCCESS_PATH + "V3__test.eventing").toUri(), Charset.defaultCharset());
     }
 
+    @Test
+    void should_keep_unknown_variables_and_default_values() {
+        assertThat(repository(mock(Cluster.class)).injectParameters("${bucket} ${unknown} ${unknown:-value} ${bucket:-value}"))
+                .isEqualTo("bucket ${unknown} ${unknown:-value} ${bucket:-value}");
+    }
+
     private static CouchbaseRepositoryImpl<ChangeLog> repository(Cluster cluster) {
         Bucket bucket = mock(Bucket.class);
         Collection collection = mock(Collection.class);

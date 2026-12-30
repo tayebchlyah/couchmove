@@ -27,8 +27,7 @@ import static com.github.couchmove.pojo.Type.*;
 import static com.github.couchmove.repository.CouchbaseRepositoryImpl.DEFAULT;
 import static com.github.couchmove.service.ChangeLogDBService.PREFIX_ID;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.*;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author ctayeb

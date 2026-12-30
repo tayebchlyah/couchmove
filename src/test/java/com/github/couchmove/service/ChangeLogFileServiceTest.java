@@ -5,7 +5,7 @@ import com.github.couchmove.pojo.ChangeLog;
 import com.github.couchmove.pojo.Type;
 import com.google.common.io.Files;
 import org.apache.commons.io.FileUtils;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -55,8 +55,8 @@ public class ChangeLogFileServiceTest {
         assertThat(ChangeLogFileService.getChangeLogType(Paths.get("toto.fts"))).isEqualTo(Type.FTS);
         assertThat(ChangeLogFileService.getChangeLogType(Paths.get("toto.FtS"))).isEqualTo(Type.FTS);
         // For Eventing files
-        Assert.assertEquals(Type.EVENTING, ChangeLogFileService.getChangeLogType(Paths.get("toto.eventing")));
-        Assert.assertEquals(Type.EVENTING, ChangeLogFileService.getChangeLogType(Paths.get("toto.Eventing")));
+        Assertions.assertEquals(Type.EVENTING, ChangeLogFileService.getChangeLogType(Paths.get("toto.eventing")));
+        Assertions.assertEquals(Type.EVENTING, ChangeLogFileService.getChangeLogType(Paths.get("toto.Eventing")));
     }
 
     @Test
